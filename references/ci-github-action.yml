@@ -1,0 +1,97 @@
+# Example: audit third-party skills in a repository before they are merged or shipped.
+#
+# What it does
+#   1. Checks out the repository (read-only token) and fetches the auditor, pinned to a commit.
+#   2. Runs the inventory on every skill folder under skills/ in SARIF form, and uploads the
+#      results to GitHub code scanning.
+#   3. Writes a manifest per skill (the exact bytes that were audited) and uploads it as an
+#      artifact, so that a later `verify` can tell whether what was shipped is what was audited.
+#
+# Before using
+#   - Replace <审计工具的仓库>, <40 位提交哈码> and <版本> with real values. Every action is
+#     pinned to a commit hash on purpose: a tag can be moved to point at different code.
+#   - The auditor is read-only, offline and needs only the Python standard library. It never runs
+#     the skills it looks at.
+#   - `--fail-on review` fails the check on a floor of 复核 as well as 拦截. To fail only on
+#     拦截, drop that option (复核 then exits 3, which this step treats as a warning).
+#
+# What it does not do
+#   - It cannot judge intent. A floor of 通过（静态） means the script found nothing it could
+#     decide on its own; a person still reads anything that was flagged as a lead.
+#   - The SARIF upload needs the `security-events: write` permission and is skipped on forks.
+
+name: skill-security-audit
+
+on:
+  pull_request:
+    paths: ["skills/**", ".claude/**", "plugins/**"]
+  push:
+    branches: [main]
+    paths: ["skills/**", ".claude/**", "plugins/**"]
+
+permissions:
+  contents: read
+
+jobs:
+  audit:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check out the repository
+        uses: actions/checkout@<40 位提交哈码> # v4
+        with:
+          persist-credentials: false
+
+      - name: Set up Python
+        uses: actions/setup-python@<40 位提交哈码> # v5
+        with:
+          python-version: "3.11"
+
+      - name: Fetch the auditor at a pinned commit
+        run: |
+          git clone --filter=blob:none --no-checkout https://github.com/<审计工具的仓库>.git "$RUNNER_TEMP/auditor"
+          git -C "$RUNNER_TEMP/auditor" checkout --detach <审计工具的提交哈码>
+          git -C "$RUNNER_TEMP/auditor" rev-parse HEAD | grep -qx '<审计工具的提交哈码>'
+
+      - name: Audit each skill
+        id: audit
+        run: |
+          mkdir -p out
+          status=0
+          for dir in skills/*/ ; do
+            [ -f "$dir/SKILL.md" ] || continue
+            name=$(basename "$dir")
+            python3 -I "$RUNNER_TEMP/auditor/scripts/inventory.py" "$dir" \
+                --fail-on review --format sarif > "out/$name.sarif"
+            code=$?
+            python3 -I "$RUNNER_TEMP/auditor/scripts/inventory.py" manifest "$dir" > "out/$name.manifest.json"
+            if [ "$code" -eq 1 ]; then
+              echo "::error file=$dir::$name 的结论下限是拦截或复核，合并前请人工审阅"
+              status=1
+            elif [ "$code" -ne 0 ]; then
+              echo "::warning file=$dir::$name 没有盘点完（退出码 $code）"
+              status=1
+            fi
+          done
+          exit "$status"
+
+      - name: Keep the manifests with the run
+        uses: actions/upload-artifact@<40 位提交哈码> # v4
+        with:
+          name: skill-manifests
+          path: out/*.manifest.json
+          if-no-files-found: ignore
+
+      - name: Upload the findings to code scanning
+        if: always() && github.repository == '<你的用户名>/<你的仓库>'
+        uses: github/codeql-action/upload-sarif@<40 位提交哈码> # v3
+        with:
+          sarif_file: out/
+        permissions:
+          security-events: write
+
+  # After a release is cut, compare what is about to ship with what was audited:
+  #
+  #   python3 -I inventory.py verify <解压出来的目录> <对应版本的 manifest.json>
+  #
+  # It answers 0 only when the bytes are the ones that were audited. Anything else means the
+  # approval does not carry over and the skill has to be looked at again.
