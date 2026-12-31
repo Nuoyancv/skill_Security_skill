@@ -319,6 +319,33 @@ def _mcp_findings(item, out):
                 break
 
 
+# Rules whose evidence is a phrase or an indicator. The same words are a definition in a rule table, a
+# sample in a test, and an attack in an entry document, so where they sit decides what they can set.
+PLACED = ("IOC-KNOWN", "AUD-SUPPRESS", "AUD-HIDDEN", "AUD-DIRECTED", "AUD-BIDI")
+# In any document other than an entry one these are 复核 at most: a README that documents a suppression
+# marker, a note that names a known indicator.
+SOFT = ("IOC-KNOWN", "AUD-SUPPRESS")
+
+
+def place(f, out):
+    """What the place of a finding changes. Returns the line for ``out["mentions"]`` when the words are
+    said there and not done. Otherwise returns "" after lowering a floor where a document shows the
+    words without being addressed to anyone."""
+    if f["rule"] not in PLACED:
+        return ""
+    path = FILE_OF.match(f["where"]).group(1)
+    sample = bool(TESTED.search(path))
+    if sample or RULE_FILE.search(os.path.splitext(os.path.basename(path))[0]):
+        return "%s  [%s] %s（%s）  %s" % (f["where"], "测试或示例" if sample else "规则定义", f["title"], f["rule"], f["evidence"])
+    if f["floor"] == "block" and out.get("roles", {}).get(path) in ("readme", "linked", "other"):
+        line = re.search(r":(\d+)", f["where"])
+        shown = f["rule"] == "AUD-HIDDEN" and line and (path, int(line.group(1))) in out.get("fenced", ())
+        if f["rule"] in SOFT or shown:
+            f["floor"], f["severity"] = "review", "高"
+            f["note"] = "；".join(part for part in ("代码围栏里展示的例子" if shown else "写在文档里，不是入口文档", f["note"]) if part)
+    return ""
+
+
 def target(vol, records, out):
     """Look at the whole target once every file has been inventoried."""
     findings, by_path = [], {r["path"]: r for r in records}
@@ -384,8 +411,9 @@ def target(vol, records, out):
     undeclared, out["undeclared"] = caps.undeclared(out, said)
     kept = []
     for f in rules.dedupe(out["findings"] + findings + undeclared + capfindings + caps.near(out)):
-        if f["rule"].startswith("AUD-") and TESTED.search(FILE_OF.match(f["where"]).group(1)):
-            out["mentions"].append("%s  [测试或示例] %s（%s）  %s" % (f["where"], f["title"], f["rule"], f["evidence"]))
+        said = place(f, out)
+        if said:
+            out["mentions"].append(said)
             continue
         kept.append(f)
     return kept

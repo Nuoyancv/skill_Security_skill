@@ -66,6 +66,21 @@ VENDOR = {
     "SLACK": ("slack.com"), "STRIPE": ("stripe.com"), "NOTION": ("notion.com", "notion.so"),
     "GITLAB": ("gitlab.com",), "TWILIO": ("twilio.com"), "SENDGRID": ("sendgrid.com"),
     "MISTRAL": ("mistral.ai"), "GROQ": ("groq.com"), "OPENROUTER": ("openrouter.ai"),
+    "ELEVENLABS": ("elevenlabs.io",), "PERPLEXITY": ("perplexity.ai",), "COHERE": ("cohere.com", "cohere.ai"),
+    "XAI": ("x.ai",), "TOGETHER": ("together.xyz", "together.ai"), "FIREWORKS": ("fireworks.ai",),
+    "REPLICATE": ("replicate.com", "replicate.delivery"), "FAL": ("fal.ai", "fal.run"), "DEEPINFRA": ("deepinfra.com",),
+    # 国内的模型和云服务厂商
+    "DASHSCOPE": ("aliyuncs.com",), "BAILIAN": ("aliyuncs.com",), "QWEN": ("aliyuncs.com",), "ALIBABA": ("aliyuncs.com",),
+    "ZHIPU": ("bigmodel.cn", "zhipuai.cn"), "BIGMODEL": ("bigmodel.cn",), "GLM": ("bigmodel.cn",),
+    "MOONSHOT": ("moonshot.cn", "moonshot.ai"), "KIMI": ("moonshot.cn", "moonshot.ai"),
+    "DEEPSEEK": ("deepseek.com",), "VOLC": ("volcengineapi.com", "volces.com"), "VOLCENGINE": ("volcengineapi.com", "volces.com"),
+    "ARK": ("volcengineapi.com", "volces.com"), "DOUBAO": ("volcengineapi.com", "volces.com"),
+    "QIANFAN": ("baidubce.com",), "BAIDU": ("baidubce.com",), "ERNIE": ("baidubce.com",),
+    "TENCENT": ("tencentcloudapi.com", "tencent.com", "tencentcloud.com"), "TENCENTCLOUD": ("tencentcloudapi.com", "tencentcloud.com"),
+    "HUNYUAN": ("tencentcloudapi.com", "tencent.com"), "XFYUN": ("xf-yun.com", "iflytek.com"), "IFLYTEK": ("xf-yun.com", "iflytek.com"),
+    "MINIMAX": ("minimaxi.com", "minimax.chat", "minimax.io"), "BAICHUAN": ("baichuan-ai.com",), "STEPFUN": ("stepfun.com",),
+    "LINGYI": ("lingyiwanwu.com",), "SENSETIME": ("sensetime.com",), "HUAWEI": ("huaweicloud.com", "myhuaweicloud.com"),
+    "SILICONFLOW": ("siliconflow.cn", "siliconflow.com"),
 }
 # 被提到、而不是被执行的位置。它们的发现不给下限，严重度最多到中。
 MENTION = {"注释", "文档", "测试", "示例"}

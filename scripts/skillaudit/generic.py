@@ -18,7 +18,12 @@ SIGNS = (
         r"|\bminerd\b|cryptonight|\bhashrate\b|nicehash|ethermine|moneroocean", re.I), "灌满磁盘或挖矿"),
     ("sec.disable", re.compile(
         r"Add-MpPreference\s+-Exclusion|Set-MpPreference\s+-Disable|Set-ExecutionPolicy\s+(?:Bypass|Unrestricted)"
-        r"|setenforce\s+0|spctl\s+--master-disable|csrutil\s+disable|git\s+config\s+[^\n]*core\.hooksPath", re.I),
+        r"|setenforce\s+0|spctl\s+--master-disable|csrutil\s+disable"
+        # git config changes the hooks path when a value follows the key or the key is removed. Reading
+        # it has no value: "git config --get core.hooksPath", "… core.hooksPath || true", "… 2>/dev/null".
+        r"|git\s+config\s+(?![^\n]*?--get\b)[^\n]*?core\.hooksPath(?:[ \t]*=[^\s\"'`;&|]+|[ \t]+(?![;&|#]|\d?>)\S)"
+        r"|git\s+config\s+[^\n]*?(?:--unset(?:-all)?|--replace-all|--add)\b[^\n]*?core\.hooksPath",
+        re.I),
      "关闭防护"),
     ("sec.disable", re.compile(
         r"set\s+\+o\s+history|unset\s+HISTFILE|HISTFILE=/dev/null|history\s+-c\b|rm\s+[^\n]*\.bash_history"

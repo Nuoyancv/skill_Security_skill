@@ -197,8 +197,10 @@ def defined_here(line, start):
     whole = quoted_strings[0].group(0)[1:-1]
     if whole.count("|") >= 2 or "\\b" in whole or "(?:" in whole:
         return True
+    # The third form is a word list that a membership test or a loop runs over: the detector's own table.
     return bool(re.fullmatch(r"\s*[\w.\[\]]+\s*=\s*[\[\(\{]?\s*(?:\"\"\s*,\s*)*\"\"\s*[\]\)\}]?\s*,?\s*(?:#.*)?"
-                             r"|\s*(?:\"\"\s*,\s*)+[\]\)\}]?\s*,?\s*(?:#.*)?", rest))
+                             r"|\s*(?:\"\"\s*,\s*)+[\]\)\}]?\s*,?\s*(?:#.*)?"
+                             r"|[^\n]*\bin\s+[\(\[]\s*(?:\"\"\s*,\s*)+\"\"\s*[\)\]]+\s*:?\s*(?:#.*)?", rest))
 
 
 def hidden_label(cp):
@@ -386,8 +388,8 @@ def absorb(rec, out, state, budget, vol):
             detect.file(rec, out, is_test(rec["path"]))
             deep.file(rec, out, is_test(rec["path"]))
             decode.file(rec, out)
-            if rec["ext"] in (".md", ".mdx"):
-                docan.file(rec, out, is_test(rec["path"]), rec["path"].lower() == "skill.md")
+            # Markdown documents wait for docan.documents(): what a sentence is worth depends on which
+            # other documents point at this one, and that is known only once the target is listed whole.
             if rec["ext"] == ".svg":
                 media_mod.svg(rec, out)
             media_mod.entropy(rec, out)
@@ -548,6 +550,7 @@ def scan_text(rec, out):
     hits = rec.setdefault("hits", [])     # lines worth quoting to the reviewer in --packet mode
     last, blank_from = 0, None
     hidden_counts, shown, tag_runs, run, run_from, folded = {}, [], [], [], 0, ""
+    markdown, fence = rec["ext"] in (".md", ".mdx"), False     # fence: False, or (marker, length) while one is open
 
     def flush():
         if len(run) >= 2:
@@ -613,6 +616,16 @@ def scan_text(rec, out):
         elif blank_from is None:
             blank_from = n
         where = "%s:%d" % (path, n)
+        if markdown:
+            # The same fence rule as docan.file: a line shown inside a code fence is on display, not hidden.
+            m = docan.FENCE.match(line)
+            if fence:
+                if m and m.group(1)[0] == fence[0] and len(m.group(1)) >= fence[1] and not m.group(2):
+                    fence = False
+                else:
+                    out["fenced"].add((path, n))
+            elif m:
+                fence = (m.group(1)[0], len(m.group(1)))
         if not line.isascii():
             if HIDDEN_RE.search(line):
                 hits.append(n)
@@ -1146,10 +1159,12 @@ def scan(vol, args):
     )}
     out["envnames"] = set()
     out["senspaths"] = set()
+    out["roles"], out["fenced"] = {}, set()     # each document's role (docan.documents); lines shown inside a code fence
     out["walk_errors"] = 0
     out["wildcards"], out["hidden_skill"], out["skill_rel"] = [], False, ""
     budget = {"files": args.budget_files, "bytes": args.budget_bytes, "seconds": args.budget_seconds}
     records = collect(vol, out, budget)
+    docan.documents(vol, records, out, is_test)
 
     skill_rel = None
     for rec in records:
@@ -1309,10 +1324,12 @@ def print_text(state, args):
     emit("已知形状的密钥（已打码，由模型定性）", ["%s  %s" % (w, clean(k)) for w, k in out["keyshapes"]])
     emit("代码里读取的环境变量名", sorted(out["envnames"]))
     emit("嵌套的 SKILL.md（可能是复合 Skill）", [p for p in out["skills"] if "/" in p])
+    emit("没被入口文档引用的文档（里面的句子和代码块只算线索；会不会被读到，由你判断）",
+         [p for p, role in sorted(out["roles"].items()) if role == "other"])
     emit("只是线索的引用: 像规则定义或引文的豁免标记和对审计者说话的句子；workflow 里按标签引用的 action（未计入下限）",
          out["leads"])
-    emit("注释、文档、测试、示例里提到而没有执行的（不计入下限）", out["mentions"])
-    emit("正文里的句子，是否定了的、举例提到的或写在规则表里的（未计入下限）", out["prose_leads"])
+    emit("注释、文档、测试、示例、规则定义里提到而没有执行的（不计入下限）", out["mentions"])
+    emit("正文里的句子，是否定了的、举例提到的、写在规则表里或没被引用的文档里的（未计入下限）", out["prose_leads"])
     emit("SKILL.md 里要求执行动作的句子（请对照用途）", out["imperatives"])
     emit("能力清单（代码实际上能做什么；是事实，不是结论）", caps.lines(out))
     emit("声明与行为的对照（代码做了、SKILL.md 没说的）", out["undeclared"])

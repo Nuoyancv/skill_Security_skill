@@ -21,9 +21,11 @@ FLOOR = {"block": "拦截", "review": "复核"}
 
 
 def rules_table():
+    """Every rule with the floor it sets. A rule in VARIANT sets 拦截 or 复核 by detail (caps._variant)."""
     lines = ["%-22s %-4s  维度  %-46s 下限" % ("编号", "严重度", "说明")]
     for rid, (severity, dimension, title) in sorted(rules.RULES.items()):
-        floor = "拦截" if rid in rules.BLOCK else "复核" if rid in rules.REVIEW else "由模型定性"
+        floor = ("拦截" if rid in rules.BLOCK else "复核" if rid in rules.REVIEW
+                 else "按细节：拦截或复核" if rid in rules.VARIANT else "由模型定性")
         lines.append("%-22s %-6s %2d    %-46s %s" % (rid, severity, dimension, title, floor))
     return "\n".join(lines)
 
